@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="VSlices.Spaces" Version="[0.6.0-preview.2]" />
+    <PackageReference Include="VSlices.Work" Version="[0.6.0-preview.2]" />
+  </ItemGroup>
+</Project>
