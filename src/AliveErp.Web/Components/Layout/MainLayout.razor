@@ -1,0 +1,17 @@
+@inherits LayoutComponentBase
+@inject DemoMode Mode
+<header class="topbar">
+    <div class="shell topbar-inner">
+        <a class="brand" href="/">alive<span>erp.</span></a>
+        <nav aria-label="Navegación principal">
+            <a href="/">Transparencia</a>
+            <a href="/workspace">Workspace</a>
+        </nav>
+    </div>
+</header>
+@if (Mode.Enabled)
+{
+    <aside class="demo">MODO DEMOSTRACIÓN · Datos sintéticos, sin valor jurídico ni económico.</aside>
+}
+<main class="shell page">@Body</main>
+<footer class="shell footer"><span>Alive ERP · Open &amp; Transparent First</span><span>Don't ask for trust. Provide the means to verify.</span></footer>

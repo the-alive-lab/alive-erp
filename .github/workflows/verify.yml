@@ -1,0 +1,49 @@
+name: Verify Alive ERP
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alive-erp-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore pinned Framework packages
+        run: dotnet restore AliveErp.slnx
+      - name: Build Release
+        run: dotnet build AliveErp.slnx -c Release --no-restore
+      - name: Execute semantic, Work, persistence and projection specifications
+        run: dotnet run --project tests/AliveErp.Specs -c Release --no-build --no-restore
+      - name: HTTP verification
+        run: bash scripts/smoke.sh
+      - name: Install Playwright
+        run: |
+          python3 -m venv "$RUNNER_TEMP/alive-erp-playwright"
+          "$RUNNER_TEMP/alive-erp-playwright/bin/pip" install playwright==1.56.0
+          "$RUNNER_TEMP/alive-erp-playwright/bin/python" -m playwright install --with-deps chromium
+      - name: Record real Blazor browser demonstration
+        run: |
+          "$RUNNER_TEMP/alive-erp-playwright/bin/python" scripts/browser-demo.py --output artifacts/browser-demo
+      - name: Upload browser demonstration
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: alive-erp-browser-demo
+          path: artifacts/browser-demo/
+          retention-days: 7
+          if-no-files-found: warn

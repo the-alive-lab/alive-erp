@@ -1,0 +1,37 @@
+@page "/"
+@inject ReadPublicJournal.Algebra Journal
+<PageTitle>Transparencia | Alive ERP</PageTitle>
+<p class="eyebrow">Portal público / Registros institucionales</p>
+<h1>Transparencia verificable.</h1>
+<p class="lead">Consulta la información que la institución ha registrado como publicable, sus fundamentos y sus revisiones. Las afirmaciones registradas no constituyen por sí solas prueba jurídica o financiera.</p>
+@if (snapshot is not null)
+{
+    <section aria-label="Recursos publicables" class="metrics">
+        <div class="metric"><span>Aportes propuestos</span><strong>@snapshot.ProposedPatrimonyClp.ToString("N0") <small>CLP</small></strong><p>No son fondos recibidos.</p></div>
+        <div class="metric"><span>Aportes recibidos registrados</span><strong>@snapshot.ReceivedPatrimonyClp.ToString("N0") <small>CLP</small></strong><p>Según la evidencia publicable.</p></div>
+        <div class="metric"><span>Saldo de registros publicables</span><strong>@snapshot.PublicCashBalanceClp.ToString("N0") <small>CLP</small></strong><p>No equivale a saldo bancario ni contabilidad.</p></div>
+    </section>
+    <div class="section-heading"><h2>Información vigente</h2><a href="/api/public/ledger">Consultar JSON público</a></div>
+    @if (snapshot.Current.Count == 0)
+    {
+        <p class="empty">Aún no hay registros publicables disponibles.</p>
+    }
+    @foreach (var group in snapshot.Current.GroupBy(x => x.Kind))
+    {
+        <section class="panel">
+            <h3>@StatementForm.Label(group.Key)</h3>
+            @foreach (var row in group) { <PublicRecord Row="row" /> }
+        </section>
+    }
+    <h2>Historial publicable</h2>
+    <p class="muted">Cada revisión incluye quién la registró, cuándo, su motivo y la referencia a evidencia. Las restricciones vigentes se aplican también al historial.</p>
+    @foreach (var row in snapshot.History.Reverse())
+    {
+        <details class="history"><summary>@row.Title · revisión @row.Revision · @row.RecordedAt.ToString("u")</summary><PublicRecord Row="row" /></details>
+    }
+}
+@code {
+    private PublicSnapshot? snapshot;
+    protected override async Task OnInitializedAsync() =>
+        snapshot = (await ReadPublicJournal.Get(new()).RunIO(Journal).RunAsync()).Snapshot;
+}

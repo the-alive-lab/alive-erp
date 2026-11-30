@@ -1,0 +1,50 @@
+@page "/workspace"
+@attribute [Authorize]
+@inject ReadWorkspaceJournal.Algebra Journal
+<PageTitle>Workspace | Alive ERP</PageTitle>
+<div class="section-heading">
+    <p class="eyebrow">Área operacional / Acceso restringido</p>
+    <form method="post" action="/session/logout"><AntiforgeryToken /><button class="secondary" type="submit">Cerrar sesión</button></form>
+</div>
+<h1>Institutional Workspace</h1>
+<p class="lead">Registra afirmaciones institucionales y conserva sus revisiones. La información no publicable permanece en esta superficie.</p>
+<div class="actions">
+    @foreach (var kind in StatementForm.Kinds) { <a class="button secondary" href="@($"/workspace/new/{kind}")">+ @StatementForm.Label(kind)</a> }
+</div>
+<h2>Registros vigentes</h2>
+@if (current.Length == 0) { <p class="empty">Comienza registrando la identidad institucional.</p> }
+@foreach (var entry in current)
+{
+    <article class="panel record">
+        <div class="section-heading">
+            <div><p class="eyebrow">@StatementForm.Label(entry.Data.Content.Kind)</p><h3>@StatementForm.Values(entry.Data.Content).Title</h3></div>
+            <a class="button secondary" href="@($"/workspace/edit/{entry.Id}")">Revisar / corregir</a>
+        </div>
+        <span class="tag">@(entry.Data.Disclosure == Disclosure.Public ? "Publicable" : "Restringido")</span>
+        <p>@StatementForm.StatusLabel(StatementForm.Values(entry.Data.Content).Status) · revisión @entry.Revision</p>
+        <p class="muted">@entry.Id · @entry.RecordedAt.ToString("u")</p>
+        @if (entry.Data.RestrictionReason.Length > 0) { <p>Restricción: @entry.Data.RestrictionReason</p> }
+        @if (entry.Data.PrivateNote.Length > 0) { <p class="private">Nota privada: @entry.Data.PrivateNote</p> }
+    </article>
+}
+<h2>Historia operacional</h2>
+@foreach (var entry in history.Reverse())
+{
+    <details class="history">
+        <summary>@StatementForm.Values(entry.Data.Content).Title · revisión @entry.Revision · @entry.RecordedAt.ToString("u")</summary>
+        <p>Registro: @entry.RecordedBy · @entry.Id</p>
+        <p>Motivo: @entry.Reason</p><p>Evidencia: @entry.Data.Evidence</p>
+        <pre>@System.Text.Json.JsonSerializer.Serialize(entry.Data.Content, entry.Data.Content.GetType(), new System.Text.Json.JsonSerializerOptions { WriteIndented = true })</pre>
+        <p>Clasificación: @entry.Data.Disclosure · @entry.Data.RestrictionReason</p>
+        <p>Nota privada: @entry.Data.PrivateNote</p>
+    </details>
+}
+@code {
+    private JournalRevision[] current = [];
+    private IReadOnlyList<JournalRevision> history = [];
+    protected override async Task OnInitializedAsync()
+    {
+        history = (await ReadWorkspaceJournal.Get(new()).RunIO(Journal).RunAsync()).History;
+        current = JournalRules.Current(history);
+    }
+}

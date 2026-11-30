@@ -1,0 +1,16 @@
+<article class="record">
+    <div class="section-heading">
+        <strong>@Row.Title</strong>
+        <span class="tag">@StatementForm.StatusLabel(Row.Status)</span>
+    </div>
+    <p class="preserve">@Row.Detail</p>
+    @if (Row.AmountClp is long amount) { <p class="amount">@amount.ToString("N0") CLP</p> }
+    @if (Row.RelatedInitiativeId is Guid related) { <p class="muted">Iniciativa: <code>@related</code></p> }
+    <dl class="facts">
+        <dt>Evidencia</dt><dd class="preserve">@Row.Evidence</dd>
+        <dt>Motivo</dt><dd class="preserve">@Row.Reason</dd>
+        <dt>Registro</dt><dd>@Row.RecordedBy · @Row.RecordedAt.ToString("u") · rev. @Row.Revision</dd>
+        <dt>Identificador</dt><dd><code>@Row.Id</code></dd>
+    </dl>
+</article>
+@code { [Parameter, EditorRequired] public PublicRow Row { get; set; } = default!; }
