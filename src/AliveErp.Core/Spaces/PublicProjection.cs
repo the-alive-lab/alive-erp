@@ -17,16 +17,18 @@ public static class PublicProjection
         var current = JournalRules.Current(history);
         var publicIds = current.Where(x => x.Data.Disclosure == Disclosure.Public)
             .Select(x => x.Id).ToHashSet();
-        // Suppress dependent records rather than disclose the existence of a restricted initiative.
-        bool Visible(JournalRevision x) => publicIds.Contains(x.Id) &&
-            x.Data.Disclosure == Disclosure.Public &&
-            (x.Data.Content switch
-            {
-                Decision d => publicIds.Contains(d.InitiativeId),
-                Contribution c => publicIds.Contains(c.InitiativeId),
-                _ => true
-            });
-        var visible = current.Where(Visible).ToArray();
+        // Suppress the entire history of a dependent record when its current
+        // relationship is restricted. Also test every historical relationship.
+        bool RelatedVisible(JournalRevision x) => x.Data.Content switch
+        {
+            Decision d => publicIds.Contains(d.InitiativeId),
+            Contribution c => publicIds.Contains(c.InitiativeId),
+            _ => true
+        };
+        var visible = current.Where(x => publicIds.Contains(x.Id) && RelatedVisible(x)).ToArray();
+        var visibleIds = visible.Select(x => x.Id).ToHashSet();
+        bool Visible(JournalRevision x) => visibleIds.Contains(x.Id) &&
+            x.Data.Disclosure == Disclosure.Public && RelatedVisible(x);
         var patrimony = visible.Select(x => x.Data.Content).OfType<Patrimony>().ToArray();
         decimal proposed = patrimony.Where(x => x.Stage == PatrimonyStage.Proposed).Sum(x => (decimal)x.AmountClp);
         decimal received = patrimony.Where(x => x.Stage == PatrimonyStage.Received).Sum(x => (decimal)x.AmountClp);

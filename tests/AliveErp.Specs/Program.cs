@@ -81,6 +81,23 @@ try
         p = await Public(journal);
         Check(p.PublicCashBalanceClp == 10000 && p.ProposedPatrimonyClp == 0 &&
             p.History.Count(x => x.Id == patrimony) == 2, "Receipt and original proposal remain traceable");
+        Check(await Save(journal, Guid.NewGuid(), 0, Input(new Movement("Public income", 1000, MovementDirection.Income)))
+            is SaveResult.Accepted, "Register public income");
+        Check(await Save(journal, Guid.NewGuid(), 0, Input(new Movement("Public expense", 250, MovementDirection.Expense)))
+            is SaveResult.Accepted, "Register public expense");
+        Check((await Public(journal)).PublicCashBalanceClp == 10750,
+            "Cash projection includes received patrimony plus public income minus public expense");
+        var otherInitiative = Guid.NewGuid();
+        var movedContribution = Guid.NewGuid();
+        Check(await Save(journal, otherInitiative, 0, Input(new Initiative("PRIVATE_INITIATIVE", "Purpose", "Question", InitiativeStage.Active),
+            Disclosure.Restricted, restriction: "Protection")) is SaveResult.Accepted, "Create restricted initiative");
+        Check(await Save(journal, movedContribution, 0, Input(new Contribution(initiative, "MOVED_CONTRIBUTION", "Author", "Support")))
+            is SaveResult.Accepted, "Register publicly related contribution");
+        Check((await Public(journal)).History.Any(x => x.Id == movedContribution), "Public contribution initially visible");
+        Check(await Save(journal, movedContribution, 1, Input(new Contribution(otherInitiative, "MOVED_CONTRIBUTION", "Author", "Support")))
+            is SaveResult.Accepted, "Correct contribution to restricted initiative");
+        Check(!(await Public(journal)).History.Any(x => x.Id == movedContribution),
+            "A currently hidden relationship suppresses the dependent record's entire history");
         Check(await Save(journal, initiative, 1, Input(new Initiative("Private initiative", "Purpose", "Question", InitiativeStage.Active),
             Disclosure.Restricted, restriction: "Protection")) is SaveResult.Accepted, "Restrict previously public initiative");
         p = await Public(journal);
@@ -94,7 +111,7 @@ try
         var history = (await ReadWorkspaceJournal.Get(new()).RunIO(reopened).RunAsync()).History;
         Check(history.Count(x => x.Id == patrimony) == 2 && history.Any(x => x.Data.PrivateNote == "PRIVATE_SENTINEL"),
             "Restart preserves both revisions and protected operational notes");
-        Check((await Public(reopened)).PublicCashBalanceClp == 10000, "Restart preserves public derived balance");
+        Check((await Public(reopened)).PublicCashBalanceClp == 10750, "Restart preserves public derived balance");
     }
     Console.WriteLine($"Passed {count} executable specifications.");
 }

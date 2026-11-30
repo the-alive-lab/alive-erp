@@ -23,3 +23,7 @@ Consultar el PR de la rama y sus runs; corregir cualquier fallo demostrado en lo
 ## Iteración de compilación
 
 PR: https://github.com/the-alive-lab/alive-erp/pull/1 (borrador). Run inicial: https://github.com/the-alive-lab/alive-erp/actions/runs/46386764657. Restore de los tres proyectos: exitoso. Build: falló con CS0121 en LocalJournal.ReadJournal (sobrecarga IO.lift) y CS0104 (Identity de LanguageExt frente a la alternativa del dominio). Esta revisión aplica un delegado Func explícito y alias de tipo en todos los consumidores afectados. Specs/HTTP todavía no ejecutados. Reconsultar CI del nuevo HEAD.
+
+## Evidencia inicial aprobada
+
+Commit adbfbd4ee0f5e7ab84ddd463dd87476544a9c7d8: https://github.com/the-alive-lab/alive-erp/actions/runs/46386895310 terminó success. Restore efectivo de VSlices 0.6.0-preview.2, build Release 0 warnings/0 errors, 27 especificaciones y smoke HTTP aprobados. Se añade ahora un endurecimiento de proyección para ocultar la historia completa de un dependiente cuya relación vigente queda restringida; especificaciones de ingreso/egreso y smoke completo del escenario y demo. La evidencia del nuevo HEAD deberá verificarse antes de declarar estas ampliaciones aprobadas. Visualización manual pendiente.
