@@ -19,3 +19,7 @@ Objetivo: primera realización funcional y verificable de Alive ERP; bootstrap d
 ## Próxima acción
 
 Consultar el PR de la rama y sus runs; corregir cualquier fallo demostrado en logs y actualizar este checkpoint con SHA, resultado, alcance y limitaciones. Si CI no se puede ejecutar, proporcionar instrucciones de ejecución local y registrar el impedimento exacto. Después, verificar demo, accesibilidad y flujo completo en navegador. Mantener el PR en borrador hasta cumplir la evidencia exigida por el bootstrap. No hacer merge a main sin autorización explícita.
+
+## Iteración de compilación
+
+PR: https://github.com/the-alive-lab/alive-erp/pull/1 (borrador). Run inicial: https://github.com/the-alive-lab/alive-erp/actions/runs/46386764657. Restore de los tres proyectos: exitoso. Build: falló con CS0121 en LocalJournal.ReadJournal (sobrecarga IO.lift) y CS0104 (Identity de LanguageExt frente a la alternativa del dominio). Esta revisión aplica un delegado Func explícito y alias de tipo en todos los consumidores afectados. Specs/HTTP todavía no ejecutados. Reconsultar CI del nuevo HEAD.

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using LanguageExt;
+using Identity = AliveErp.Spaces.StatementContent.Identity;
 using AliveErp.Spaces;
 using AliveErp.Spaces.Definitions;
 using AliveErp.Work.Features;
@@ -38,14 +39,14 @@ public sealed class LocalJournal : SaveStatement.Algebra, ReadPublicJournal.Alge
         catch { lease.Dispose(); throw; }
     }
 
-    public IO<IReadOnlyList<JournalRevision>> ReadJournal() => IO.lift<IReadOnlyList<JournalRevision>>(() =>
+    public IO<IReadOnlyList<JournalRevision>> ReadJournal() => IO.lift((Func<IReadOnlyList<JournalRevision>>)(() =>
     {
         lock (gate)
         {
             ObjectDisposedException.ThrowIf(disposed, this);
             return history.ToArray();
         }
-    });
+    }));
 
     public IO<SaveResult> Append(Guid id, int expectedRevision, InstitutionalStatement statement,
         string reason, string recordedBy) => IO.lift(() =>

@@ -4,6 +4,7 @@ using AliveErp.Spaces;
 using AliveErp.Spaces.Definitions;
 using AliveErp.Work.Features;
 using LanguageExt;
+using Identity = AliveErp.Spaces.StatementContent.Identity;
 using VSlices.Spaces.Laws;
 using VSlices.Work.Laws;
 using static AliveErp.Spaces.StatementContent;

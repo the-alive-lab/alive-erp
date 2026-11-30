@@ -1,4 +1,5 @@
 using LanguageExt;
+using Identity = AliveErp.Spaces.StatementContent.Identity;
 using LanguageExt.Common;
 using VSlices.Spaces;
 using VSlices.Spaces.Traits;
