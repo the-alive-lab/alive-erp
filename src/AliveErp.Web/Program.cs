@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Serialization;
 using AliveErp.Grounding;
 using AliveErp.Spaces;
 using AliveErp.Web;
@@ -29,6 +30,7 @@ if (relative == "." || (!Path.IsPathRooted(relative) && relative != ".." &&
     throw new InvalidOperationException("Operational journal cannot be stored under the web root.");
 
 builder.Services.AddRazorComponents();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthorization();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -57,7 +59,7 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
-builder.Services.Configure<FormOptions>(options => { options.ValueLengthLimit = 8192; });
+builder.Services.Configure<FormOptions>(options => { options.ValueLengthLimit = 128000; });
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

@@ -110,7 +110,21 @@ public sealed class LocalJournal : SaveStatement.Algebra, ReadPublicJournal.Alge
                     new JsonDerivedType(typeof(Movement), "movement"),
                     new JsonDerivedType(typeof(Initiative), "initiative"),
                     new JsonDerivedType(typeof(Decision), "decision"),
-                    new JsonDerivedType(typeof(Contribution), "contribution")
+                    new JsonDerivedType(typeof(Contribution), "contribution"),
+                    new JsonDerivedType(typeof(Party), "party"),
+                    new JsonDerivedType(typeof(Proposal), "proposal"),
+                    new JsonDerivedType(typeof(Admission), "admission"),
+                    new JsonDerivedType(typeof(Realization), "realization"),
+                    new JsonDerivedType(typeof(MeritAttribution), "attribution"),
+                    new JsonDerivedType(typeof(Participation), "participation"),
+                    new JsonDerivedType(typeof(Allocation), "allocation"),
+                    new JsonDerivedType(typeof(RightsClaim), "rights-claim"),
+                    new JsonDerivedType(typeof(RightsTransfer), "rights-transfer"),
+                    new JsonDerivedType(typeof(License), "license"),
+                    new JsonDerivedType(typeof(Stewardship), "stewardship"),
+                    new JsonDerivedType(typeof(Publication), "publication"),
+                    new JsonDerivedType(typeof(DeliberationRecord), "deliberation"),
+                    new JsonDerivedType(typeof(Ratification), "ratification")
                 }
             };
         });

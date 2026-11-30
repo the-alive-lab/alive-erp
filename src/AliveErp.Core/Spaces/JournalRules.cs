@@ -39,14 +39,8 @@ public static class JournalRules
         if (data.Content is not Identity && identity is null)
             return new SaveResult.Rejected("Register institutional identity first.");
 
-        var related = data.Content switch
-        {
-            Decision d => d.InitiativeId,
-            Contribution c => c.InitiativeId,
-            _ => Guid.Empty
-        };
-        if (related != Guid.Empty && !current.Any(x => x.Id == related && x.Data.Content is Initiative))
-            return new SaveResult.Rejected("The related initiative does not exist.");
-        return new SaveResult.Accepted(new JournalRevision(id, expected + 1, now, actor, reason, data));
+        var next = new JournalRevision(id, expected + 1, now, actor, reason, data);
+        var error = LifecycleRules.Check(current, prior, next);
+        return error.Length != 0 ? new SaveResult.Rejected(error) : new SaveResult.Accepted(next);
     }
 }

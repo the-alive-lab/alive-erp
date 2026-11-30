@@ -11,6 +11,27 @@
 <div class="actions">
     @foreach (var kind in StatementForm.Kinds) { <a class="button secondary" href="@($"/workspace/new/{kind}")">+ @StatementForm.Label(kind)</a> }
 </div>
+<section class="panel">
+    <p class="eyebrow">Capacidades experimentales · Issues #2 y #3</p>
+    <h2>Deliberación, realizaciones y derechos</h2>
+    <p class="muted">Las declaraciones no constituyen actos jurídicos. La gobernanza y la titularidad se registran separadamente.</p>
+    <div class="actions">
+        @foreach (var kind in LifecycleForm.Kinds)
+        {
+            <a class="button secondary" href="@($"/workspace/lifecycle/new/{kind}")">+ @LifecycleForm.Label(kind)</a>
+        }
+    </div>
+</section>
+@if (holdings.Length > 0)
+{
+    <h2>Titularidad registrada · vista operacional</h2>
+    <p class="muted">Derivada de las declaraciones vigentes; no certifica titularidad jurídica.</p>
+    <div class="table-scroll"><table><thead><tr><th>Realización</th><th>Titular</th><th>Derecho / alcance</th><th>Participación</th></tr></thead>
+    <tbody>@foreach (var h in holdings)
+    {
+        <tr><td>@TitleOf(h.RealizationId)</td><td>@TitleOf(h.HolderId)</td><td>@h.Right / @h.Scope</td><td>@((h.BasisPoints / 100m).ToString("0.##"))%</td></tr>
+    }</tbody></table></div>
+}
 <h2>Registros vigentes</h2>
 @if (current.Length == 0) { <p class="empty">Comienza registrando la identidad institucional.</p> }
 @foreach (var entry in current)
@@ -18,7 +39,7 @@
     <article class="panel record">
         <div class="section-heading">
             <div><p class="eyebrow">@StatementForm.Label(entry.Data.Content.Kind)</p><h3>@StatementForm.Values(entry.Data.Content).Title</h3></div>
-            <a class="button secondary" href="@($"/workspace/edit/{entry.Id}")">Revisar / corregir</a>
+            <a class="button secondary" href="@(LifecycleForm.Kinds.Contains(entry.Data.Content.Kind) ? $"/workspace/lifecycle/edit/{entry.Id}" : $"/workspace/edit/{entry.Id}")">Revisar / corregir</a>
         </div>
         <span class="tag">@(entry.Data.Disclosure == Disclosure.Public ? "Publicable" : "Restringido")</span>
         <p>@StatementForm.StatusLabel(StatementForm.Values(entry.Data.Content).Status) · revisión @entry.Revision</p>
@@ -42,9 +63,13 @@
 @code {
     private JournalRevision[] current = [];
     private IReadOnlyList<JournalRevision> history = [];
+    private Holding[] holdings = [];
+    private string TitleOf(Guid id) => current.FirstOrDefault(x => x.Id == id) is { } row
+        ? StatementForm.Values(row.Data.Content).Title : id.ToString();
     protected override async Task OnInitializedAsync()
     {
         history = (await ReadWorkspaceJournal.Get(new()).RunIO(Journal).RunAsync()).History;
         current = JournalRules.Current(history);
+        LifecycleRules.TryHoldings(current, out holdings, out _);
     }
 }

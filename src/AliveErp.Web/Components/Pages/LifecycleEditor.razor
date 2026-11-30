@@ -1,0 +1,121 @@
+@page "/workspace/lifecycle/new/{Kind}"
+@page "/workspace/lifecycle/edit/{Id:guid}"
+@attribute [Authorize]
+@inject ReadWorkspaceJournal.Algebra Journal
+@inject DemoMode Mode
+@using AliveErp.Spaces.Deliberation
+<PageTitle>Ciclo de vida | Alive ERP</PageTitle>
+<p class="eyebrow"><a href="/workspace">Workspace</a> / Capacidades experimentales</p>
+@if (!valid)
+{
+    <h1>Registro no encontrado</h1>
+}
+else
+{
+    <h1>@LifecycleForm.Label(recordKind)</h1>
+    <p class="lead">@(existing is null ? "Registrar una declaración nueva." : "Añadir una revisión conservando la declaración anterior.") Esta operación no realiza ni certifica un acto jurídico.</p>
+    @if (recordKind == "deliberation")
+    {
+        <section class="panel">
+            <h3>Protocolo experimental 0.1</h3>
+            <p>Rondas completas con opciones versionadas, evaluaciones 0–5, simulaciones de exclusión y objeciones. La historia de rondas cerradas no se puede reescribir.</p>
+            <p class="muted">El operador registra preferencias declaradas; no autentica participantes. Resultado colectivo no significa ratificación.</p>
+            @if (Mode.Enabled && existing is null)
+            {
+                <a class="button secondary" href="/workspace/lifecycle/new/deliberation?sample=first">Cargar primera ronda sintética</a>
+            }
+            @if (Mode.Enabled && canReformulate && existing is not null)
+            {
+                <a class="button secondary" href="@($"/workspace/lifecycle/edit/{existing.Id}?sample=second")">Cargar reformulación sintética</a>
+            }
+            @if (existingReport is not null)
+            {
+                <DeliberationView Data="existingReport" />
+            }
+        </section>
+    }
+    <form class="panel form" method="post" action="/workspace/save">
+        <AntiforgeryToken />
+        <input type="hidden" name="id" value="@(existing?.Id.ToString() ?? "")" />
+        <input type="hidden" name="revision" value="@(existing?.Revision ?? 0)" />
+        <input type="hidden" name="kind" value="@recordKind" />
+        @foreach (var field in LifecycleForm.Fields(recordKind))
+        {
+            <label>@field.Label
+                @if (field.Control == "ref")
+                {
+                    <select name="@field.Key" required>
+                        <option value="">Seleccione un registro</option>
+                        @foreach (var target in current.Where(x => x.Data.Content.Kind == field.ReferenceKind))
+                        {
+                            <option value="@target.Id" selected="@(Value(field.Key) == target.Id.ToString())">@StatementForm.Values(target.Data.Content).Title · @target.Id.ToString()[..8]</option>
+                        }
+                    </select>
+                }
+                else if (field.Control == "select")
+                {
+                    <select name="@field.Key" required>
+                        @foreach (var option in field.Options ?? [])
+                        {
+                            <option value="@option" selected="@(Value(field.Key) == option)">@StatementForm.StatusLabel(option)</option>
+                        }
+                    </select>
+                }
+                else if (field.Control is "textarea" or "transcript")
+                {
+                    <textarea name="@field.Key" class="@(field.Control == "transcript" ? "transcript" : "")" maxlength="@(field.Control == "transcript" ? 128000 : 4000)" required="@field.Required">@Value(field.Key)</textarea>
+                }
+                else
+                {
+                    <input name="@field.Key" type="@field.Control" value="@Value(field.Key)" required="@field.Required" min="@(field.Control == "number" ? (field.Key == "actOrder" ? "0" : "1") : null)" max="@(field.Control == "number" ? "10000" : null)" />
+                }
+            </label>
+        }
+        <h2>Procedencia y publicación</h2>
+        <p class="muted">El contenido, referencias, evidencia y motivo de un registro publicable pueden aparecer en su historial público. No introduzcas datos protegidos en campos públicos.</p>
+        <label>Referencia a evidencia<textarea name="evidence" maxlength="4000" required>@(existing?.Data.Evidence ?? "")</textarea></label>
+        <label>Motivo de esta revisión<textarea name="reason" maxlength="4000" required></textarea></label>
+        <label>Clasificación<select name="disclosure">
+            <option value="Public" selected="@(existing?.Data.Disclosure != Disclosure.Restricted)">Publicable</option>
+            <option value="Restricted" selected="@(existing?.Data.Disclosure == Disclosure.Restricted)">Restringido</option>
+        </select></label>
+        <label>Justificación privada de restricción<textarea name="restrictionReason" maxlength="4000">@(existing?.Data.RestrictionReason ?? "")</textarea></label>
+        <label>Nota privada<textarea name="privateNote" maxlength="4000">@(existing?.Data.PrivateNote ?? "")</textarea></label>
+        <button type="submit">@(existing is null ? "Registrar" : "Guardar nueva revisión")</button>
+    </form>
+}
+@code {
+    [Parameter] public string? Kind { get; set; }
+    [Parameter] public Guid? Id { get; set; }
+    [SupplyParameterFromQuery] public string? Sample { get; set; }
+    private bool valid, canReformulate;
+    private JournalRevision? existing;
+    private JournalRevision[] current = [];
+    private string recordKind = "";
+    private Dictionary<string, string> values = [];
+    private DeliberationPublic? existingReport;
+    private string Value(string key) => values.GetValueOrDefault(key, key == "actOrder" ? "0" : "");
+    protected override async Task OnParametersSetAsync()
+    {
+        current = JournalRules.Current((await ReadWorkspaceJournal.Get(new()).RunIO(Journal).RunAsync()).History);
+        existing = Id is Guid id ? current.SingleOrDefault(x => x.Id == id) : null;
+        recordKind = existing?.Data.Content.Kind ?? Kind ?? "";
+        valid = LifecycleForm.Kinds.Contains(recordKind) && (Id is null || existing is not null);
+        values = LifecycleForm.Values(existing?.Data.Content);
+        existingReport = null;
+        canReformulate = false;
+        if (existing?.Data.Content is StatementContent.DeliberationRecord d &&
+            Protocol.TryRead(d.TranscriptJson, out var t, out _) && t is not null)
+        {
+            existingReport = new(t, Protocol.Evaluate(t));
+            canReformulate = Example.Serialize(t) == Example.Serialize(Example.FirstRound());
+            values["transcriptJson"] = LifecycleForm.PrettyTranscript(Mode.Enabled && Sample == "second" && canReformulate
+                ? Example.Serialize(Example.Reformulate(t)) : d.TranscriptJson);
+        }
+        else if (recordKind == "deliberation" && existing is null && Mode.Enabled && Sample == "first")
+        {
+            values["title"] = "Deliberación sintética — tres personas equivalentes";
+            values["transcriptJson"] = LifecycleForm.PrettyTranscript(Example.Serialize(Example.FirstRound()));
+        }
+    }
+}
