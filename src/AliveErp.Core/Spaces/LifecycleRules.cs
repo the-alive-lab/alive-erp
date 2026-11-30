@@ -35,7 +35,7 @@ public static class LifecycleRules
                 PublicationStage.JustifiablyRestricted => Text(x.Conditions) && x.Location.Length == 0 && x.ReviewDate.Length == 0,
                 _ => false
             }),
-        DeliberationRecord x => Text(x.Title, 200) && Protocol.TryRead(x.TranscriptJson, out _, out _),
+        DeliberationRecord x => Text(x.Title, 200) && DeliberationCase.Transform(new(x.TranscriptJson)).Match(Succ: _ => true, Fail: _ => false),
         Ratification x => Text(x.AlternativeId, 64) && x.Date != default && Text(x.Instrument),
         _ => false
     };

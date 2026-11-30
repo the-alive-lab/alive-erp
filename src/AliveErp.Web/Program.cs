@@ -57,7 +57,7 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
 });
-builder.Services.Configure<FormOptions>(options => { options.ValueLengthLimit = 8192; });
+builder.Services.Configure<FormOptions>(options => { options.ValueLengthLimit = 128000; });
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

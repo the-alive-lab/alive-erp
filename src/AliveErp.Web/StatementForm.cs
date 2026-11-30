@@ -44,7 +44,7 @@ public static class StatementForm
             "decision" when ParseEnum<DecisionStage>("status", out var decisionStage) =>
                 new Decision(related, title, detail, decisionStage),
             "contribution" => new Contribution(related, title, detail, extra),
-            _ => null
+            _ => LifecycleForm.Parse(form)
         };
         if (content is null) return false;
         submission = new(id, revision, new(content, disclosure, Field("evidence"),
@@ -60,20 +60,28 @@ public static class StatementForm
         Initiative x => new(x.Name, x.Purpose, x.Question, x.Stage.ToString()),
         Decision x => new(x.Title, x.Foundation, Status: x.Stage.ToString(), Related: x.InitiativeId.ToString()),
         Contribution x => new(x.Contributor, x.Attribution, x.InstitutionalSupport, Related: x.InitiativeId.ToString()),
-        _ => new()
+        null => new(),
+        _ => LifecycleForm.Summary(content)
     };
     public static string Label(string kind) => kind switch
     {
         "identity" => "Identidad institucional", "patrimony" => "Aporte patrimonial",
         "movement" => "Movimiento de caja", "initiative" => "Iniciativa",
-        "decision" => "Decisión", "contribution" => "Contribución y mérito", _ => kind
+        "decision" => "Decisión", "contribution" => "Contribución y mérito", _ => LifecycleForm.Label(kind)
     };
     public static string StatusLabel(string status) => status switch
     {
         "Projected" => "Proyectada", "Constituting" => "En constitución", "Constituted" => "Constituida",
         "Proposed" => "Propuesta", "Received" => "Recibido", "Income" => "Ingreso",
         "Expense" => "Egreso", "Adopted" => "Adoptada", "Active" => "Activa",
-        "Completed" => "Completada", "Recorded" => "Registrada", _ => status
+        "Completed" => "Completada", "Recorded" => "Registrada",
+        "Submitted" => "Presentada", "Accepted" => "Aceptada", "Declined" => "Rechazada",
+        "Authorized" => "Autorizado", "Facilitated" => "Facilitado",
+        "Intended" => "Intención", "Effective" => "Acto efectivo declarado", "Withdrawn" => "Retirada",
+        "Ended" => "Finalizada", "Committed" => "Comprometida", "Available" => "Disponible",
+        "TemporarilyRestricted" => "Restricción temporal", "JustifiablyRestricted" => "Restricción justificada",
+        "Person" => "Persona", "Organization" => "Organización externa", "Institution" => "Institución de esta instalación",
+        _ => status
     };
     public static string[] Statuses(string kind) => kind switch
     {

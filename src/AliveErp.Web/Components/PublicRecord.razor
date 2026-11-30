@@ -6,6 +6,16 @@
     <p class="preserve">@Row.Detail</p>
     @if (Row.AmountClp is long amount) { <p class="amount">@amount.ToString("N0") CLP</p> }
     @if (Row.RelatedInitiativeId is Guid related) { <p class="muted">Iniciativa: <code>@related</code></p> }
+    @if (Row.References.Length > 0)
+    {
+        <details><summary>Referencias a otros registros</summary>
+            @foreach (var id in Row.References) { <p><code>@id</code></p> }
+        </details>
+    }
+    @if (Row.Deliberation is { } deliberation)
+    {
+        <DeliberationView Data="deliberation" />
+    }
     <dl class="facts">
         <dt>Evidencia</dt><dd class="preserve">@Row.Evidence</dd>
         <dt>Motivo</dt><dd class="preserve">@Row.Reason</dd>

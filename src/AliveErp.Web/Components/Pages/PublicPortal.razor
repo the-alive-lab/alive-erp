@@ -23,6 +23,18 @@
             @foreach (var row in group) { <PublicRecord Row="row" /> }
         </section>
     }
+    @if (snapshot.ReportedHoldings.Length > 0)
+    {
+        <section class="panel">
+            <h2>Titularidad declarada y publicable</h2>
+            <p class="muted">Solo participaciones derivables de cadenas de declaraciones publicables completas. No certifica titularidad ni inventaría todos los derechos.</p>
+            <div class="table-scroll"><table><thead><tr><th>Realización</th><th>Titular</th><th>Derecho / alcance</th><th>Participación</th></tr></thead>
+            <tbody>@foreach (var h in snapshot.ReportedHoldings)
+            {
+                <tr><td>@TitleOf(h.RealizationId)</td><td>@TitleOf(h.HolderId)</td><td>@h.Right / @h.Scope</td><td>@((h.BasisPoints / 100m).ToString("0.##"))%</td></tr>
+            }</tbody></table></div>
+        </section>
+    }
     <h2>Historial publicable</h2>
     <p class="muted">Cada revisión incluye quién la registró, cuándo, su motivo y la referencia a evidencia. Las restricciones vigentes se aplican también al historial.</p>
     @foreach (var row in snapshot.History.Reverse())
@@ -32,6 +44,7 @@
 }
 @code {
     private PublicSnapshot? snapshot;
+    private string TitleOf(Guid id) => snapshot?.Current.FirstOrDefault(x => x.Id == id)?.Title ?? id.ToString();
     protected override async Task OnInitializedAsync() =>
         snapshot = (await ReadPublicJournal.Get(new()).RunIO(Journal).RunAsync()).Snapshot;
 }

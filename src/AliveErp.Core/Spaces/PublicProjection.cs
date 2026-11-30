@@ -16,7 +16,10 @@ public sealed record PublicRow(Guid Id, int Revision, DateTimeOffset RecordedAt,
 public sealed record DeliberationPublic(Transcript Transcript, TranscriptReport Report);
 
 public sealed record PublicSnapshot(IReadOnlyList<PublicRow> Current, IReadOnlyList<PublicRow> History,
-    decimal ProposedPatrimonyClp, decimal ReceivedPatrimonyClp, decimal PublicCashBalanceClp);
+    decimal ProposedPatrimonyClp, decimal ReceivedPatrimonyClp, decimal PublicCashBalanceClp)
+{
+    public Holding[] ReportedHoldings { get; init; } = [];
+}
 
 public static class PublicProjection
 {
@@ -45,8 +48,17 @@ public static class PublicProjection
         decimal received = patrimony.Where(x => x.Stage == PatrimonyStage.Received).Sum(x => (decimal)x.AmountClp);
         decimal cash = received + visible.Select(x => x.Data.Content).OfType<Movement>()
             .Sum(x => x.Direction == MovementDirection.Income ? (decimal)x.AmountClp : -(decimal)x.AmountClp);
+        LifecycleRules.TryHoldings(current, out var holdings, out _);
+        var complete = visible.Where(x => x.Data.Content is RightsClaim)
+            .Where(x => current.Where(r => r.Data.Content is RightsTransfer t &&
+                t.ClaimId == x.Id && t.Stage == TransferStage.Effective).All(r => publicIds.Contains(r.Id)))
+            .Select(x => x.Id).ToHashSet();
         return new(visible.Select(Project).ToArray(), history.Where(Visible).Select(Project).ToArray(),
-            proposed, received, cash);
+            proposed, received, cash)
+        {
+            ReportedHoldings = holdings.Where(x => complete.Contains(x.ClaimId) &&
+                publicIds.Contains(x.HolderId) && publicIds.Contains(x.RealizationId)).ToArray()
+        };
     }
 
     private static PublicRow Project(JournalRevision x)

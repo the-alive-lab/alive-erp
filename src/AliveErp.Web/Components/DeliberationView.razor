@@ -1,0 +1,53 @@
+@using AliveErp.Spaces.Deliberation
+<section class="round-view">
+    <p class="eyebrow">@Data.Report.Protocol · experimental</p>
+    <h3>@Data.Transcript.Question</h3>
+    <p><strong>Resultado colectivo:</strong> @(Data.Report.Result.Length == 0 ? "Sin resultado calificado" : Data.Transcript.Rounds[^1].Alternatives.Single(a => a.Id == Data.Report.Result).Title)</p>
+    <p class="muted">Cierre: @Data.Report.Closing · @Data.Transcript.ClosingReason. La ratificación se registra separadamente.</p>
+    @for (var i = 0; i < Data.Transcript.Rounds.Length; i++)
+    {
+        var round = Data.Transcript.Rounds[i];
+        var report = Data.Report.Rounds[i];
+        <details class="round-view" open="@(i == Data.Transcript.Rounds.Length - 1)">
+            <summary>Ronda @(i + 1) · @(report.Result.Length == 0 ? "sin mayoría suficiente" : "resultado calificado")</summary>
+            @if (round.Deliberation.Length > 0) { <p>@round.Deliberation</p> }
+            <div class="table-scroll"><table><thead><tr><th>Alternativa y versión</th>
+                @foreach (var person in Data.Transcript.Participants) { <th>@person.Name</th> }
+                <th>Puntos</th><th>Apoyo (4–5)</th><th>Objeciones bloqueantes</th></tr></thead><tbody>
+            @foreach (var a in round.Alternatives)
+            {
+                var assessment = report.Alternatives.Single(x => x.Id == a.Id);
+                <tr><td><strong>@a.Title</strong> · v@a.Version <br />@a.Rationale
+                    @if (a.Parents.Length > 0) { <p class="muted">Origen: @string.Join(", ", a.Parents)</p> }
+                    </td>
+                    @foreach (var person in Data.Transcript.Participants)
+                    {
+                        var ballot = round.Ballots.Single(x => x.ParticipantId == person.Id);
+                        <td>@(ballot.Abstains ? "Abst." : ballot.Scores.Single(s => s.AlternativeId == a.Id).Value.ToString())</td>
+                    }
+                    <td>@assessment.ScoreTotal / @assessment.MaximumPoints</td><td>@assessment.Approvals / @assessment.EligiblePeople</td><td>@assessment.BlockingObjections</td></tr>
+            }
+            </tbody></table></div>
+            <p class="muted">Preferencias superiores no asignadas por empate, cero o abstención: @report.UnassignedPeople</p>
+            @foreach (var ballot in round.Ballots.Where(b => b.Explanation.Length > 0))
+            {
+                <p><strong>@ballot.ParticipantId:</strong> @ballot.Explanation</p>
+            }
+            @foreach (var o in round.Objections)
+            {
+                <p><strong>@o.ParticipantId · @o.AlternativeId · @o.Kind:</strong> @o.Foundation — @(o.Resolved ? o.Resolution : "Pendiente")</p>
+            }
+            @foreach (var simulation in report.Simulations)
+            {
+                <div class="round-view">
+                    <strong>Contrafactual: excluir @simulation.Excluded (no vinculante)</strong>
+                    @foreach (var a in simulation.Remaining)
+                    { <p>@a.Id: @a.ScoreTotal puntos originales · @a.FirstPreferences preferencias superiores únicas</p> }
+                    <p class="muted">Sin asignar: @simulation.UnassignedPeople</p>
+                </div>
+            }
+            <p class="muted">Comparadores de laboratorio: score @(report.ScoreLeader.Length == 0 ? "sin líder" : report.ScoreLeader); STAR-like @(report.StarLikeWinner.Length == 0 ? "sin resultado" : report.StarLikeWinner); IRV-like @(report.IrvLikeWinner.Length == 0 ? "sin resultado" : report.IrvLikeWinner).</p>
+        </details>
+    }
+</section>
+@code { [Parameter, EditorRequired] public DeliberationPublic Data { get; set; } = default!; }
