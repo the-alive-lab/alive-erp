@@ -17,11 +17,13 @@ public static class LifecycleRules
         Admission x => Text(x.Foundation),
         Realization x => Text(x.Title, 200) && Text(x.OutputReference),
         Attribution x => Text(x.Role, 200) && Text(x.Merit),
+        Participation x => Text(x.Role, 200) && Text(x.Relationship),
         Allocation x => Text(x.Resource, 200) && Text(x.Quantity, 200) && Enum.IsDefined(x.Stage),
         RightsClaim x => Text(x.Right, 200) && Text(x.Scope) && Share(x.BasisPoints),
         RightsTransfer x => x.FromId != x.ToId && Share(x.BasisPoints) && Enum.IsDefined(x.Stage) &&
             x.Date != default && Optional(x.Conditions) && Optional(x.Instrument) &&
-            (x.Stage == TransferStage.Effective ? Text(x.Instrument) : x.Instrument.Length == 0),
+            (x.Stage == TransferStage.Effective ? Text(x.Instrument) && x.ActOrder is > 0 and <= 10000 :
+                x.Instrument.Length == 0 && x.ActOrder == 0),
         License x => Text(x.Name, 200) && Text(x.Scope) && Text(x.Reference),
         Stewardship x => Text(x.Responsibility) && Enum.IsDefined(x.Stage),
         Publication x => Text(x.Knowledge) && Enum.IsDefined(x.Stage) && Optional(x.Location) &&
@@ -48,7 +50,8 @@ public static class LifecycleRules
         Admission x => [new(x.ProposalId, "proposal"), new(x.InitiativeId, "initiative")],
         Realization x => [new(x.InitiativeId, "initiative")],
         Attribution x => [new(x.RealizationId, "realization"), new(x.PartyId, "party")],
-        Allocation x => [new(x.InitiativeId, "initiative"), new(x.OwnerId, "party")],
+        Participation x => [new(x.InitiativeId, "initiative"), new(x.ParticipantId, "party")],
+        Allocation x => [new(x.InitiativeId, "initiative"), new(x.OwnerId, "party"), new(x.FacilitatorId, "party")],
         RightsClaim x => [new(x.RealizationId, "realization"), new(x.HolderId, "party")],
         RightsTransfer x => [new(x.ClaimId, "rights-claim"), new(x.FromId, "party"), new(x.ToId, "party")],
         License x => [new(x.RealizationId, "realization")],
@@ -98,7 +101,7 @@ public static class LifecycleRules
                  t.Date > DateOnly.FromDateTime(row.RecordedAt.UtcDateTime)))
                 return "An effective transfer requires a recorded institution where applicable and a nonfuture act date.";
             if (row.Data.Content is Allocation { Stage: AllocationStage.Facilitated } allocation &&
-                IsInstitution(allocation.OwnerId) && !constituted)
+                (IsInstitution(allocation.OwnerId) || IsInstitution(allocation.FacilitatorId)) && !constituted)
                 return "Conceptual prefundational facilitation cannot become an actual institutional resource.";
             if (row.Data.Content is Ratification ratification)
             {
@@ -135,7 +138,10 @@ public static class LifecycleRules
             x => new Dictionary<Guid, int> { [x.Value.HolderId] = x.Value.BasisPoints });
         var transfers = current.Where(x => x.Data.Content is RightsTransfer { Stage: TransferStage.Effective })
             .OrderBy(x => ((RightsTransfer)x.Data.Content).Date)
-            .ThenBy(x => x.RecordedAt).ThenBy(x => x.Id);
+            .ThenBy(x => ((RightsTransfer)x.Data.Content).ActOrder).ThenBy(x => x.Id).ToArray();
+        if (transfers.Select(x => (RightsTransfer)x.Data.Content)
+            .GroupBy(x => (x.ClaimId, x.Date, x.ActOrder)).Any(g => g.Count() > 1))
+        { error = "Effective transfers on a claim require a distinct order within the same act date."; return false; }
         foreach (var row in transfers)
         {
             var t = (RightsTransfer)row.Data.Content;
@@ -160,9 +166,10 @@ public static class LifecycleRules
             Admission x => ("Initiative admission", x.Foundation, "Recorded", null, x.InitiativeId),
             Realization x => (x.Title, "Output: " + x.OutputReference, "Recorded", null, x.InitiativeId),
             Attribution x => (x.Role, "Merit: " + x.Merit, "Recorded", null, null),
-            Allocation x => (x.Resource, "Quantity: " + x.Quantity + "\nOwner recorded separately.", x.Stage.ToString(), null, x.InitiativeId),
+            Participation x => (x.Role, x.Relationship, "Recorded", null, x.InitiativeId),
+            Allocation x => (x.Resource, "Quantity: " + x.Quantity + "\nOwner and facilitator recorded separately.", x.Stage.ToString(), null, x.InitiativeId),
             RightsClaim x => (x.Right, $"Scope: {x.Scope}\nInitial recorded share: {x.BasisPoints} basis points (not current ownership).", "Recorded", null, null),
-            RightsTransfer x => ("Rights transfer declaration", $"Share: {x.BasisPoints} basis points\nDate: {x.Date:yyyy-MM-dd}\nConditions: {x.Conditions}\nInstrument: {x.Instrument}", x.Stage.ToString(), null, null),
+            RightsTransfer x => ("Rights transfer declaration", $"Share: {x.BasisPoints} basis points\nDate: {x.Date:yyyy-MM-dd}\nAct order: {x.ActOrder}\nConditions: {x.Conditions}\nInstrument: {x.Instrument}", x.Stage.ToString(), null, null),
             License x => (x.Name, $"Scope: {x.Scope}\nLicense reference: {x.Reference}", "Recorded", null, null),
             Stewardship x => ("Stewardship", x.Responsibility, x.Stage.ToString(), null, null),
             Publication x => (x.Knowledge, $"Location: {x.Location}\nConditions: {x.Conditions}\nReview date: {x.ReviewDate}", x.Stage.ToString(), null, null),

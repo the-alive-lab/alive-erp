@@ -13,7 +13,7 @@ public sealed record LifecycleField(string Key, string Label, string Control = "
 public static class LifecycleForm
 {
     public static readonly string[] Kinds = ["party", "proposal", "admission", "realization",
-        "attribution", "allocation", "rights-claim", "rights-transfer", "license", "stewardship",
+        "attribution", "participation", "allocation", "rights-claim", "rights-transfer", "license", "stewardship",
         "publication", "deliberation", "ratification"];
     private static readonly JsonSerializerOptions Json = CreateJson();
     private static JsonSerializerOptions CreateJson()
@@ -25,7 +25,7 @@ public static class LifecycleForm
     public static string Label(string kind) => kind switch
     {
         "party" => "Persona / organización", "proposal" => "Propuesta", "admission" => "Admisión de propuesta",
-        "realization" => "Realización", "attribution" => "Atribución de mérito", "allocation" => "Asignación de recursos",
+        "realization" => "Realización", "attribution" => "Atribución de mérito", "participation" => "Participación en iniciativa", "allocation" => "Asignación de recursos",
         "rights-claim" => "Titularidad inicial declarada", "rights-transfer" => "Cesión de derechos",
         "license" => "Licencia", "stewardship" => "Custodia", "publication" => "Publicación de conocimiento",
         "deliberation" => "Deliberación colectiva", "ratification" => "Ratificación formal declarada", _ => kind
@@ -46,7 +46,10 @@ public static class LifecycleForm
             Area("outputReference", "Referencia al resultado / artefacto")],
         "attribution" => [Ref("realizationId", "Realización", "realization"), Ref("partyId", "Contribuyente", "party"),
             new("role", "Rol (autoría, revisión, etc.)"), Area("merit", "Contribución efectiva / mérito")],
+        "participation" => [Ref("initiativeId", "Iniciativa", "initiative"), Ref("participantId", "Participante", "party"),
+            new("role", "Rol"), Area("relationship", "Relación y responsabilidades")],
         "allocation" => [Ref("initiativeId", "Iniciativa", "initiative"), Ref("ownerId", "Titular del recurso", "party"),
+            Ref("facilitatorId", "Facilitador", "party"),
             new("resource", "Recurso"), new("quantity", "Cantidad y unidad"), Choice<AllocationStage>("stage", "Estado")],
         "rights-claim" => [Ref("realizationId", "Realización", "realization"), Ref("holderId", "Titular inicial declarado", "party"),
             new("right", "Derecho patrimonial específico"), Area("scope", "Alcance exacto"),
@@ -56,6 +59,7 @@ public static class LifecycleForm
             new("basisPoints", "Participación (10000 = 100%)", "number"),
             Choice<TransferStage>("stage", "Estado"),
             new("date", "Fecha de declaración o acto", "date"),
+            new("actOrder", "Orden del acto en esa fecha (0 para intención o retirada)", "number"),
             Area("conditions", "Condiciones", false), Area("instrument", "Instrumento (solo acto efectivo declarado)", false)],
         "license" => [Ref("realizationId", "Realización", "realization"), new("name", "Licencia"),
             Area("scope", "Alcance"), Area("reference", "Referencia / texto de licencia")],
@@ -78,6 +82,7 @@ public static class LifecycleForm
         string F(string k) => form[k].ToString();
         Guid Id(string k) => Guid.TryParse(F(k), out var id) ? id : Guid.Empty;
         int Share() => int.TryParse(F("basisPoints"), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
+        int Order() => int.TryParse(F("actOrder"), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : -1;
         DateOnly Date() => DateOnly.TryParseExact(F("date"), "yyyy-MM-dd", CultureInfo.InvariantCulture,
             DateTimeStyles.None, out var d) ? d : default;
         bool EnumValue<T>(string k, out T x) where T : struct, Enum =>
@@ -90,11 +95,12 @@ public static class LifecycleForm
             "admission" => new Admission(Id("proposalId"), Id("initiativeId"), F("foundation")),
             "realization" => new Realization(Id("initiativeId"), F("title"), F("outputReference")),
             "attribution" => new Attribution(Id("realizationId"), Id("partyId"), F("role"), F("merit")),
+            "participation" => new Participation(Id("initiativeId"), Id("participantId"), F("role"), F("relationship")),
             "allocation" when EnumValue<AllocationStage>("stage", out var stage) =>
-                new Allocation(Id("initiativeId"), Id("ownerId"), F("resource"), F("quantity"), stage),
+                new Allocation(Id("initiativeId"), Id("ownerId"), Id("facilitatorId"), F("resource"), F("quantity"), stage),
             "rights-claim" => new RightsClaim(Id("realizationId"), Id("holderId"), F("right"), F("scope"), Share()),
             "rights-transfer" when EnumValue<TransferStage>("stage", out var stage) =>
-                new RightsTransfer(Id("claimId"), Id("fromId"), Id("toId"), Share(), stage, Date(), F("conditions"), F("instrument")),
+                new RightsTransfer(Id("claimId"), Id("fromId"), Id("toId"), Share(), stage, Date(), Order(), F("conditions"), F("instrument")),
             "license" => new License(Id("realizationId"), F("name"), F("scope"), F("reference")),
             "stewardship" when EnumValue<StewardshipStage>("stage", out var stage) =>
                 new Stewardship(Id("realizationId"), Id("stewardId"), F("responsibility"), stage),

@@ -113,6 +113,8 @@ try
             "Restart preserves both revisions and protected operational notes");
         Check((await Public(reopened)).PublicCashBalanceClp == 10750, "Restart preserves public derived balance");
     }
+    await ExtendedSpecs.Run(Check);
+    MechanismStudy.Run(Check);
     Console.WriteLine($"Passed {count} executable specifications.");
 }
 finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }

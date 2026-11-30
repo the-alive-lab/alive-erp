@@ -30,6 +30,15 @@ public sealed record InstitutionalStatement :
         if (input.Disclosure == Disclosure.Public && input.RestrictionReason.Length != 0)
             return Fail("A public statement cannot have a restriction reason.");
 
+        if (input.Content is DeliberationRecord d)
+            return !Text(d.Title, 200) ? Fail("Deliberation title required.") :
+                DeliberationCase.Transform(new(d.TranscriptJson)).Match(
+                    Succ: accepted => Fin.Succ(new InstitutionalStatement(input with
+                    {
+                        Content = d with { TranscriptJson = accepted.CanonicalJson }
+                    })),
+                    Fail: error => Fin.Fail<InstitutionalStatement>(error));
+
         var valid = input.Content switch
         {
             Identity x => Text(x.Name, 200) && Enum.IsDefined(x.Stage) &&

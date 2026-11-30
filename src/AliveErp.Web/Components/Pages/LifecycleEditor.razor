@@ -67,7 +67,7 @@ else
                 }
                 else
                 {
-                    <input name="@field.Key" type="@field.Control" value="@Value(field.Key)" required="@field.Required" min="@(field.Control == "number" ? "1" : null)" max="@(field.Control == "number" ? "10000" : null)" />
+                    <input name="@field.Key" type="@field.Control" value="@Value(field.Key)" required="@field.Required" min="@(field.Control == "number" ? (field.Key == "actOrder" ? "0" : "1") : null)" max="@(field.Control == "number" ? "10000" : null)" />
                 }
             </label>
         }
@@ -94,7 +94,7 @@ else
     private string recordKind = "";
     private Dictionary<string, string> values = [];
     private DeliberationPublic? existingReport;
-    private string Value(string key) => values.GetValueOrDefault(key, "");
+    private string Value(string key) => values.GetValueOrDefault(key, key == "actOrder" ? "0" : "");
     protected override async Task OnParametersSetAsync()
     {
         current = JournalRules.Current((await ReadWorkspaceJournal.Get(new()).RunIO(Journal).RunAsync()).History);

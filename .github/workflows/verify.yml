@@ -2,7 +2,7 @@ name: Verify Alive ERP
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/institutional-transparency-mvp]
   workflow_dispatch:
 
 permissions:

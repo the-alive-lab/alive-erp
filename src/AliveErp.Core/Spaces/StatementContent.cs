@@ -39,13 +39,14 @@ public abstract record StatementContent
     public sealed record Admission(Guid ProposalId, Guid InitiativeId, string Foundation) : StatementContent;
     public sealed record Realization(Guid InitiativeId, string Title, string OutputReference) : StatementContent;
     public sealed record Attribution(Guid RealizationId, Guid PartyId, string Role, string Merit) : StatementContent;
-    public sealed record Allocation(Guid InitiativeId, Guid OwnerId, string Resource, string Quantity,
+    public sealed record Participation(Guid InitiativeId, Guid ParticipantId, string Role, string Relationship) : StatementContent;
+    public sealed record Allocation(Guid InitiativeId, Guid OwnerId, Guid FacilitatorId, string Resource, string Quantity,
         AllocationStage Stage) : StatementContent;
     // Basis points describe a recorded share of the precisely identified right and scope.
     public sealed record RightsClaim(Guid RealizationId, Guid HolderId, string Right, string Scope,
         int BasisPoints) : StatementContent;
     public sealed record RightsTransfer(Guid ClaimId, Guid FromId, Guid ToId, int BasisPoints,
-        TransferStage Stage, DateOnly Date, string Conditions, string Instrument) : StatementContent;
+        TransferStage Stage, DateOnly Date, int ActOrder, string Conditions, string Instrument) : StatementContent;
     public sealed record License(Guid RealizationId, string Name, string Scope, string Reference) : StatementContent;
     public sealed record Stewardship(Guid RealizationId, Guid StewardId, string Responsibility,
         StewardshipStage Stage) : StatementContent;
@@ -60,7 +61,7 @@ public abstract record StatementContent
         Identity => "identity", Patrimony => "patrimony", Movement => "movement",
         Initiative => "initiative", Decision => "decision", Contribution => "contribution",
         Party => "party", Proposal => "proposal", Admission => "admission",
-        Realization => "realization", Attribution => "attribution", Allocation => "allocation",
+        Realization => "realization", Attribution => "attribution", Participation => "participation", Allocation => "allocation",
         RightsClaim => "rights-claim", RightsTransfer => "rights-transfer", License => "license",
         Stewardship => "stewardship", Publication => "publication",
         DeliberationRecord => "deliberation", Ratification => "ratification",

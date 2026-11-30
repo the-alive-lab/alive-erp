@@ -116,6 +116,7 @@ public sealed class LocalJournal : SaveStatement.Algebra, ReadPublicJournal.Alge
                     new JsonDerivedType(typeof(Admission), "admission"),
                     new JsonDerivedType(typeof(Realization), "realization"),
                     new JsonDerivedType(typeof(Attribution), "attribution"),
+                    new JsonDerivedType(typeof(Participation), "participation"),
                     new JsonDerivedType(typeof(Allocation), "allocation"),
                     new JsonDerivedType(typeof(RightsClaim), "rights-claim"),
                     new JsonDerivedType(typeof(RightsTransfer), "rights-transfer"),
