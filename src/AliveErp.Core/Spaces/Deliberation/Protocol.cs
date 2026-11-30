@@ -88,8 +88,9 @@ public static class Protocol
                 }
                 else
                 {
-                    if (a.Parents.Any(id => !previous.Alternatives.Any(p => p.Id == id)))
-                        return "Alternative parents must come from the preceding round.";
+                    if ((old is null || a.Version != old.Version) &&
+                        a.Parents.Any(id => !previous.Alternatives.Any(p => p.Id == id)))
+                        return "New lineage parents must come from the preceding round.";
                     if (old is null && (a.Version != 1 || knownAlternatives.Contains(a.Id)))
                         return "New alternatives need a fresh identity and version 1.";
                     if (old is not null)

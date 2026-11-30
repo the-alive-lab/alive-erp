@@ -1,11 +1,19 @@
 using static AliveErp.Spaces.StatementContent;
+using System.Text.Json;
+using AliveErp.Spaces.Deliberation;
 
 namespace AliveErp.Spaces;
 
 // Explicit public contract. Neither the operational Input nor a private note is serialized here.
 public sealed record PublicRow(Guid Id, int Revision, DateTimeOffset RecordedAt, string RecordedBy,
     string Kind, string Title, string Detail, string Status, long? AmountClp,
-    Guid? RelatedInitiativeId, string Evidence, string Reason);
+    Guid? RelatedInitiativeId, string Evidence, string Reason)
+{
+    public Guid[] References { get; init; } = [];
+    public DeliberationPublic? Deliberation { get; init; }
+}
+
+public sealed record DeliberationPublic(Transcript Transcript, TranscriptReport Report);
 
 public sealed record PublicSnapshot(IReadOnlyList<PublicRow> Current, IReadOnlyList<PublicRow> History,
     decimal ProposedPatrimonyClp, decimal ReceivedPatrimonyClp, decimal PublicCashBalanceClp);
@@ -17,17 +25,20 @@ public static class PublicProjection
         var current = JournalRules.Current(history);
         var publicIds = current.Where(x => x.Data.Disclosure == Disclosure.Public)
             .Select(x => x.Id).ToHashSet();
-        // Suppress the entire history of a dependent record when its current
-        // relationship is restricted. Also test every historical relationship.
-        bool RelatedVisible(JournalRevision x) => x.Data.Content switch
+        // Fixed point: never publish a dependent reference to a hidden record,
+        // including transitive dependencies and historically related records.
+        bool RelatedVisible(JournalRevision x) =>
+            LifecycleRules.References(x.Data.Content).All(r => publicIds.Contains(r.Id));
+        bool changed;
+        do
         {
-            Decision d => publicIds.Contains(d.InitiativeId),
-            Contribution c => publicIds.Contains(c.InitiativeId),
-            _ => true
-        };
-        var visible = current.Where(x => publicIds.Contains(x.Id) && RelatedVisible(x)).ToArray();
-        var visibleIds = visible.Select(x => x.Id).ToHashSet();
-        bool Visible(JournalRevision x) => visibleIds.Contains(x.Id) &&
+            changed = false;
+            foreach (var row in current)
+                if (publicIds.Contains(row.Id) && !RelatedVisible(row))
+                    changed |= publicIds.Remove(row.Id);
+        } while (changed);
+        var visible = current.Where(x => publicIds.Contains(x.Id)).ToArray();
+        bool Visible(JournalRevision x) => publicIds.Contains(x.Id) &&
             x.Data.Disclosure == Disclosure.Public && RelatedVisible(x);
         var patrimony = visible.Select(x => x.Data.Content).OfType<Patrimony>().ToArray();
         decimal proposed = patrimony.Where(x => x.Stage == PatrimonyStage.Proposed).Sum(x => (decimal)x.AmountClp);
@@ -50,9 +61,18 @@ public static class PublicProjection
             Decision a => (a.Title, a.Foundation, a.Stage.ToString(), (long?)null, (Guid?)a.InitiativeId),
             Contribution a => (a.Contributor, "Attribution: " + a.Attribution +
                 "\nInstitutional support: " + a.InstitutionalSupport, "Recorded", (long?)null, (Guid?)a.InitiativeId),
-            _ => throw new InvalidOperationException("Unsupported public projection.")
+            _ => LifecycleRules.Describe(x.Data.Content)
         };
         return new(x.Id, x.Revision, x.RecordedAt, x.RecordedBy, x.Data.Content.Kind,
-            title, detail, status, amount, related, x.Data.Evidence, x.Reason);
+            title, detail, status, amount, related, x.Data.Evidence, x.Reason)
+        {
+            References = LifecycleRules.References(x.Data.Content).Select(r => r.Id).Distinct().ToArray(),
+            Deliberation = x.Data.Content is DeliberationRecord d ? ProjectDeliberation(d) : null
+        };
+    }
+    private static DeliberationPublic ProjectDeliberation(DeliberationRecord d)
+    {
+        var t = JsonSerializer.Deserialize<Transcript>(d.TranscriptJson, Protocol.Json)!;
+        return new(t, Protocol.Evaluate(t));
     }
 }

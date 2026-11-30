@@ -44,7 +44,7 @@ public sealed record InstitutionalStatement :
                 Text(x.Foundation, 4000) && Enum.IsDefined(x.Stage),
             Contribution x => x.InitiativeId != Guid.Empty && Text(x.Contributor, 200) &&
                 Text(x.Attribution, 4000) && Optional(x.InstitutionalSupport, 4000),
-            _ => false
+            _ => LifecycleRules.Valid(data: input.Content)
         };
         return valid ? Fin.Succ(new InstitutionalStatement(input)) :
             Fail("Invalid or incomplete fields for this statement type.");
