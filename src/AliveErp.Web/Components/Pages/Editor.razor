@@ -1,0 +1,94 @@
+@page "/workspace/new/{Kind}"
+@page "/workspace/edit/{Id:guid}"
+@attribute [Authorize]
+@inject LocalJournal Journal
+<PageTitle>Registro | Alive ERP</PageTitle>
+<p class="eyebrow"><a href="/workspace">Workspace</a> / Registro</p>
+@if (!valid)
+{
+    <h1>Registro no encontrado</h1>
+    <p>Selecciona una clase de registro válida desde el workspace.</p>
+}
+else
+{
+    <h1>@(existing is null ? "Nuevo registro" : "Revisión de registro")</h1>
+    <p class="lead">@StatementForm.Label(recordKind). @(existing is null ? "La entrada comienza su historia en la revisión 1." : "La corrección añadirá una revisión, sin sobrescribir la anterior.")</p>
+    <form class="panel form" method="post" action="/workspace/save">
+        <AntiforgeryToken />
+        <input type="hidden" name="id" value="@(existing?.Id.ToString() ?? "")" />
+        <input type="hidden" name="revision" value="@(existing?.Revision ?? 0)" />
+        <input type="hidden" name="kind" value="@recordKind" />
+        <label>@StatementForm.TitleLabel(recordKind)<input name="title" value="@fields.Title" maxlength="200" required /></label>
+        @if (recordKind is "decision" or "contribution")
+        {
+            <label>Iniciativa relacionada
+                <select name="related" required>
+                    <option value="">Seleccione una iniciativa</option>
+                    @foreach (var initiative in initiatives)
+                    {
+                        <option value="@initiative.Id" selected="@(fields.Related == initiative.Id.ToString())">@StatementForm.Values(initiative.Data.Content).Title</option>
+                    }
+                </select>
+            </label>
+        }
+        @if (StatementForm.Statuses(recordKind).Length > 0)
+        {
+            <label>Estado o dirección
+                <select name="status" required>
+                    @foreach (var status in StatementForm.Statuses(recordKind))
+                    {
+                        <option value="@status" selected="@(fields.Status == status)">@StatementForm.StatusLabel(status)</option>
+                    }
+                </select>
+            </label>
+        }
+        @if (recordKind is "patrimony" or "movement")
+        {
+            <label>Monto entero en CLP<input name="amount" type="number" min="1" step="1" value="@fields.Amount" required /></label>
+        }
+        @if (recordKind is "identity" or "initiative" or "decision" or "contribution")
+        {
+            <label>@StatementForm.DetailLabel(recordKind)<textarea name="detail" maxlength="4000" required>@fields.Detail</textarea></label>
+        }
+        @if (recordKind is "identity" or "initiative" or "contribution")
+        {
+            <label>@StatementForm.ExtraLabel(recordKind)<textarea name="extra" maxlength="4000" required="@(recordKind != "contribution")">@fields.Extra</textarea></label>
+        }
+        @if (recordKind == "identity")
+        {
+            <label>Evidencia de constitución (obligatoria si está constituida)<textarea name="legalEvidence" maxlength="4000">@fields.LegalEvidence</textarea></label>
+        }
+        <h2>Procedencia y publicación</h2>
+        <p class="muted">El contenido, evidencia, motivo y actor de registro pueden ser públicos. No escribas secretos ni datos personales protegidos en esos campos.</p>
+        <label>Referencia a evidencia<textarea name="evidence" maxlength="4000" required>@(existing?.Data.Evidence ?? "")</textarea></label>
+        <label>Motivo de esta revisión<textarea name="reason" maxlength="4000" required></textarea></label>
+        <label>Clasificación
+            <select name="disclosure">
+                <option value="Public" selected="@(existing?.Data.Disclosure != Disclosure.Restricted)">Publicable</option>
+                <option value="Restricted" selected="@(existing?.Data.Disclosure == Disclosure.Restricted)">Restringido</option>
+            </select>
+        </label>
+        <label>Justificación privada de restricción<textarea name="restrictionReason" maxlength="4000">@(existing?.Data.RestrictionReason ?? "")</textarea></label>
+        <label>Nota privada (nunca incluida en la proyección pública)<textarea name="privateNote" maxlength="4000">@(existing?.Data.PrivateNote ?? "")</textarea></label>
+        <button type="submit">@(existing is null ? "Registrar" : "Guardar nueva revisión")</button>
+    </form>
+}
+@code {
+    [Parameter] public string? Kind { get; set; }
+    [Parameter] public Guid? Id { get; set; }
+    private bool valid;
+    private string recordKind = "";
+    private JournalRevision? existing;
+    private EditorValues fields = new();
+    private JournalRevision[] initiatives = [];
+    protected override async Task OnParametersSetAsync()
+    {
+        var response = await ReadWorkspaceJournal.Get(new()).RunIO(Journal).RunAsync();
+        var current = JournalRules.Current(response.History);
+        initiatives = current.Where(x => x.Data.Content.Kind == "initiative").ToArray();
+        existing = Id is Guid id ? current.SingleOrDefault(x => x.Id == id) : null;
+        recordKind = existing?.Data.Content.Kind ?? Kind ?? "";
+        valid = StatementForm.Kinds.Contains(recordKind) && (Id is null || existing is not null);
+        fields = StatementForm.Values(existing?.Data.Content);
+    }
+}

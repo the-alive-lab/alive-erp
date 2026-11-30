@@ -1,0 +1,10 @@
+@page "/login"
+<PageTitle>Acceso | Alive ERP</PageTitle>
+<p class="eyebrow">Acceso operacional</p>
+<h1>Iniciar sesión</h1>
+<p class="lead">Acceso reservado al operador local de esta instalación. El portal público no necesita una cuenta.</p>
+<form class="panel form narrow" method="post" action="/session/login">
+    <AntiforgeryToken />
+    <label>Contraseña del operador<input type="password" name="password" autocomplete="current-password" required /></label>
+    <button type="submit">Ingresar al workspace</button>
+</form>
