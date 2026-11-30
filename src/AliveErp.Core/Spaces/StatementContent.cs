@@ -38,7 +38,7 @@ public abstract record StatementContent
         string Question, ProposalStage Stage) : StatementContent;
     public sealed record Admission(Guid ProposalId, Guid InitiativeId, string Foundation) : StatementContent;
     public sealed record Realization(Guid InitiativeId, string Title, string OutputReference) : StatementContent;
-    public sealed record Attribution(Guid RealizationId, Guid PartyId, string Role, string Merit) : StatementContent;
+    public sealed record MeritAttribution(Guid RealizationId, Guid PartyId, string Role, string Merit) : StatementContent;
     public sealed record Participation(Guid InitiativeId, Guid ParticipantId, string Role, string Relationship) : StatementContent;
     public sealed record Allocation(Guid InitiativeId, Guid OwnerId, Guid FacilitatorId, string Resource, string Quantity,
         AllocationStage Stage) : StatementContent;
@@ -61,7 +61,7 @@ public abstract record StatementContent
         Identity => "identity", Patrimony => "patrimony", Movement => "movement",
         Initiative => "initiative", Decision => "decision", Contribution => "contribution",
         Party => "party", Proposal => "proposal", Admission => "admission",
-        Realization => "realization", Attribution => "attribution", Participation => "participation", Allocation => "allocation",
+        Realization => "realization", MeritAttribution => "attribution", Participation => "participation", Allocation => "allocation",
         RightsClaim => "rights-claim", RightsTransfer => "rights-transfer", License => "license",
         Stewardship => "stewardship", Publication => "publication",
         DeliberationRecord => "deliberation", Ratification => "ratification",

@@ -94,7 +94,7 @@ public static class LifecycleForm
                 new Proposal(Id("submitterId"), F("title"), F("purpose"), F("question"), stage),
             "admission" => new Admission(Id("proposalId"), Id("initiativeId"), F("foundation")),
             "realization" => new Realization(Id("initiativeId"), F("title"), F("outputReference")),
-            "attribution" => new Attribution(Id("realizationId"), Id("partyId"), F("role"), F("merit")),
+            "attribution" => new MeritAttribution(Id("realizationId"), Id("partyId"), F("role"), F("merit")),
             "participation" => new Participation(Id("initiativeId"), Id("participantId"), F("role"), F("relationship")),
             "allocation" when EnumValue<AllocationStage>("stage", out var stage) =>
                 new Allocation(Id("initiativeId"), Id("ownerId"), Id("facilitatorId"), F("resource"), F("quantity"), stage),

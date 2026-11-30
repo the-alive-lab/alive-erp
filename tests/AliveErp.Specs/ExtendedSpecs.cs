@@ -88,8 +88,8 @@ public static class ExtendedSpecs
                 check(await Save(Guid.NewGuid(),0,new Participation(initiative,author,"Researcher","Independent collaborator")), "Participation is distinct from ownership");
                 check(await Save(realization,0,new Realization(initiative,"Original","synthetic output")) &&
                     await Save(second,0,new Realization(initiative,"Alternative","synthetic alternative output")), "Multiple realizations under one initiative");
-                check(await Save(credit,0,new Attribution(realization,author,"Authorship","Original merit")) &&
-                    await Save(Guid.NewGuid(),0,new Attribution(second,alternativeAuthor,"Authorship","Alternative merit")), "Merit attached to each realization");
+                check(await Save(credit,0,new MeritAttribution(realization,author,"Authorship","Original merit")) &&
+                    await Save(Guid.NewGuid(),0,new MeritAttribution(second,alternativeAuthor,"Authorship","Alternative merit")), "Merit attached to each realization");
                 check(await Save(claim,0,new RightsClaim(realization,author,"Reproduction","source code",10000)) &&
                     await Save(claim2,0,new RightsClaim(second,alternativeAuthor,"Reproduction","source code",10000)), "Distinct rights holders before support");
                 check(!await Save(Guid.NewGuid(),0,new RightsClaim(realization,alternativeAuthor," reproduction ","SOURCE CODE",1)), "Reject overallocated identical scope");
