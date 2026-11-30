@@ -13,11 +13,11 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Http.Features;
-using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 var demo = builder.Configuration.GetValue<bool>("demo");
 var password = Environment.GetEnvironmentVariable("ALIVE_ERP_OPERATOR_PASSWORD");
+var sessionGeneration = Guid.NewGuid().ToString("N");
 var dataRoot = Path.GetFullPath(Environment.GetEnvironmentVariable("ALIVE_ERP_DATA_DIR")
     ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data"));
 var dataPath = Path.Combine(dataRoot, demo ? "demo" : "institution");
@@ -35,7 +35,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddCookie(options =>
     {
         options.LoginPath = "/login";
-        options.Cookie.Name = "AliveErp.Operator";
+        options.Cookie.Name = demo ? "AliveErp.DemoOperator" : "AliveErp.Operator";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Strict;
         options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
@@ -44,13 +44,15 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.SlidingExpiration = false;
         options.Events.OnValidatePrincipal = context =>
         {
-            if (string.IsNullOrEmpty(password) || password.Length < 16)
+            if (string.IsNullOrEmpty(password) || password.Length < 16 ||
+                context.Principal?.FindFirstValue("alive_session") != sessionGeneration)
                 context.RejectPrincipal();
             return Task.CompletedTask;
         };
     });
 builder.Services.AddAntiforgery(options =>
 {
+    options.Cookie.Name = demo ? "AliveErp.DemoCsrf" : "AliveErp.Csrf";
     options.Cookie.SameSite = SameSiteMode.Strict;
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
@@ -68,6 +70,9 @@ builder.Services.AddRateLimiter(options =>
 });
 builder.Services.AddSingleton(new DemoMode(demo));
 builder.Services.AddSingleton<LocalJournal>(_ => new LocalJournal(dataPath, TimeProvider.System));
+builder.Services.AddSingleton<SaveStatement.Algebra>(s => s.GetRequiredService<LocalJournal>());
+builder.Services.AddSingleton<ReadPublicJournal.Algebra>(s => s.GetRequiredService<LocalJournal>());
+builder.Services.AddSingleton<ReadWorkspaceJournal.Algebra>(s => s.GetRequiredService<LocalJournal>());
 
 var app = builder.Build();
 var journal = app.Services.GetRequiredService<LocalJournal>();
@@ -78,7 +83,7 @@ app.Use(async (context, next) =>
     context.Response.Headers.CacheControl = "no-store";
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["Referrer-Policy"] = "no-referrer";
-    context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'";
+    context.Response.Headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'self'";
     await next(context);
 });
 app.UseStaticFiles();
@@ -98,7 +103,7 @@ app.MapPost("/session/login", async (HttpContext context, IAntiforgery csrf) =>
         SHA256.HashData(Encoding.UTF8.GetBytes(password)),
         SHA256.HashData(Encoding.UTF8.GetBytes(supplied))))
         return Results.Unauthorized();
-    var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, "local-operator")],
+    var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, "local-operator"), new Claim("alive_session", sessionGeneration)],
         CookieAuthenticationDefaults.AuthenticationScheme);
     await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
     return Results.Redirect("/workspace");
@@ -111,7 +116,7 @@ app.MapPost("/session/logout", async (HttpContext context, IAntiforgery csrf) =>
     return Results.Redirect("/");
 }).RequireAuthorization();
 
-app.MapPost("/workspace/save", async (HttpContext context, IAntiforgery csrf, LocalJournal store) =>
+app.MapPost("/workspace/save", async (HttpContext context, IAntiforgery csrf, SaveStatement.Algebra store) =>
 {
     if (!await ValidForm(context, csrf)) return Results.BadRequest("Invalid form token.");
     var form = await context.Request.ReadFormAsync();
@@ -129,7 +134,7 @@ app.MapPost("/workspace/save", async (HttpContext context, IAntiforgery csrf, Lo
     };
 }).RequireAuthorization();
 
-app.MapGet("/api/public/ledger", async (LocalJournal store, DemoMode mode) =>
+app.MapGet("/api/public/ledger", async (ReadPublicJournal.Algebra store, DemoMode mode) =>
 {
     var response = await ReadPublicJournal.Get(new()).RunIO(store).RunAsync();
     return Results.Ok(new { demo = mode.Enabled, snapshot = response.Snapshot });

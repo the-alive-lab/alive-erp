@@ -1,7 +1,7 @@
 @page "/workspace/new/{Kind}"
 @page "/workspace/edit/{Id:guid}"
 @attribute [Authorize]
-@inject LocalJournal Journal
+@inject ReadWorkspaceJournal.Algebra Journal
 <PageTitle>Registro | Alive ERP</PageTitle>
 <p class="eyebrow"><a href="/workspace">Workspace</a> / Registro</p>
 @if (!valid)
@@ -12,7 +12,7 @@
 else
 {
     <h1>@(existing is null ? "Nuevo registro" : "Revisión de registro")</h1>
-    <p class="lead">@StatementForm.Label(recordKind). @(existing is null ? "La entrada comienza su historia en la revisión 1." : "La corrección añadirá una revisión, sin sobrescribir la anterior.")</p>
+    <p class="lead">@(StatementForm.Label(recordKind)). @(existing is null ? "La entrada comienza su historia en la revisión 1." : "La corrección añadirá una revisión, sin sobrescribir la anterior.")</p>
     <form class="panel form" method="post" action="/workspace/save">
         <AntiforgeryToken />
         <input type="hidden" name="id" value="@(existing?.Id.ToString() ?? "")" />
